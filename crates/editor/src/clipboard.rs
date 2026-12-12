@@ -250,6 +250,8 @@ impl Editor {
     }
 
     pub fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
+        self.try_break_kill_ring(cx);
+
         if let Some(item) = cx.read_from_clipboard() {
             self.paste_item(&item, window, cx);
         }
@@ -444,13 +446,15 @@ impl Editor {
         if self.read_only(cx) {
             return;
         }
+
+        self.try_break_kill_ring(cx);
         let item = self.cut_common(true, window, cx);
         cx.write_to_clipboard(item);
     }
 
     pub(super) fn kill_ring_cut(
         &mut self,
-        _: &KillRingCut,
+        action: &KillRingCut,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -533,7 +537,24 @@ impl Editor {
             }
         };
 
+        if action.write_to_clipboard {
+            cx.write_to_clipboard(ClipboardItem::new_string_with_json_metadata(
+                item.text.clone(),
+                item.metadata.clone().unwrap_or_default(),
+            ));
+        }
+
         cx.set_global(item)
+    }
+
+    fn try_break_kill_ring(&self, cx: &mut Context<Self>) {
+        if !cx.has_global::<KillRing>() {
+            return;
+        }
+
+        cx.update_global::<KillRing, _>(|kill_ring, _| {
+            kill_ring.can_append = false;
+        });
     }
 
     pub(super) fn kill_ring_yank(
@@ -604,6 +625,8 @@ impl Editor {
     }
 
     fn do_copy(&self, strip_leading_indents: bool, cx: &mut Context<Self>) {
+        self.try_break_kill_ring(cx);
+
         let selections = self.selections.all::<Point>(&self.display_snapshot(cx));
         let buffer = self.buffer.read(cx).read(cx);
         let mut text = String::new();

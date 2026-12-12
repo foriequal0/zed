@@ -301,6 +301,15 @@ pub struct CutToEndOfLine {
     pub stop_at_newlines: bool,
 }
 
+/// Cuts to kill ring (Emacs-style).
+#[derive(PartialEq, Clone, Deserialize, Default, JsonSchema, Action)]
+#[action(namespace = editor)]
+#[serde(deny_unknown_fields)]
+pub struct KillRingCut {
+    #[serde(default)]
+    pub write_to_clipboard: bool,
+}
+
 /// Folds all code blocks at the specified indentation level.
 #[derive(PartialEq, Clone, Deserialize, Default, JsonSchema, Action)]
 #[action(namespace = editor)]
@@ -655,8 +664,6 @@ actions!(
         InsertUuidV7,
         /// Joins the current line with the next line.
         JoinLines,
-        /// Cuts to kill ring (Emacs-style).
-        KillRingCut,
         /// Yanks from kill ring (Emacs-style).
         KillRingYank,
         /// Moves cursor down one line.

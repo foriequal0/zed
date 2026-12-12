@@ -11150,7 +11150,7 @@ async fn test_cut_line_ends(cx: &mut TestAppContext) {
     cx.assert_editor_state(indoc! {"The quick brownˇ"});
 
     cx.set_state(indoc! {"The emacs foxˇ"});
-    cx.update_editor(|e, window, cx| e.kill_ring_cut(&KillRingCut, window, cx));
+    cx.update_editor(|e, window, cx| e.kill_ring_cut(&Default::default(), window, cx));
     cx.assert_editor_state(indoc! {"The emacs foxˇ"});
 
     cx.set_state(indoc! {"
@@ -11193,7 +11193,7 @@ async fn test_cut_line_ends(cx: &mut TestAppContext) {
         The quick« brownˇ»
         fox jumps overˇ
         the lazy dog"});
-    cx.update_editor(|e, window, cx| e.kill_ring_cut(&KillRingCut, window, cx));
+    cx.update_editor(|e, window, cx| e.kill_ring_cut(&Default::default(), window, cx));
     cx.assert_editor_state(indoc! {"
         The quickˇ
         fox jumps overˇthe lazy dog"});
@@ -11272,11 +11272,33 @@ async fn test_kill_ring_cut_accumulates_multi_line_kills(cx: &mut TestAppContext
     cx.set_state("ˇone\ntwo");
 
     cx.update_editor(|e, window, cx| {
-        e.kill_ring_cut(&KillRingCut, window, cx);
-        e.kill_ring_cut(&KillRingCut, window, cx);
+        e.kill_ring_cut(&Default::default(), window, cx);
+        e.kill_ring_cut(&Default::default(), window, cx);
     });
 
     cx.update_editor(|e, window, cx| e.kill_ring_yank(&KillRingYank, window, cx));
+    cx.assert_editor_state("one\nˇtwo");
+}
+
+#[gpui::test]
+async fn test_kill_ring_cut_accumulates_multi_line_kills_and_can_be_pasted(
+    cx: &mut TestAppContext,
+) {
+    init_test(cx, |_| {});
+
+    let mut cx = EditorTestContext::new(cx).await;
+
+    cx.set_state("ˇone\ntwo");
+
+    let action = KillRingCut {
+        write_to_clipboard: true,
+    };
+    cx.update_editor(|e, window, cx| {
+        e.kill_ring_cut(&action, window, cx);
+        e.kill_ring_cut(&action, window, cx);
+    });
+
+    cx.update_editor(|e, window, cx| e.paste(&Paste, window, cx));
     cx.assert_editor_state("one\nˇtwo");
 }
 
@@ -11290,9 +11312,9 @@ async fn test_kill_ring_cut_matches_emacs_kill_line_sequence_at_end_of_buffer(
 
     cx.set_state("ˇa\nb\nc");
 
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
 
     cx.update_editor(|editor, _, cx| {
         assert_eq!(editor.text(cx), "\nc");
@@ -11314,11 +11336,11 @@ async fn test_kill_ring_cut_accumulates_final_line_without_trailing_newline(
 
     cx.set_state("ˇa\nb\nc");
 
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
 
     cx.update_editor(|editor, _, cx| {
         assert_eq!(editor.text(cx), "");
@@ -11338,13 +11360,37 @@ async fn test_kill_ring_yank_breaks_kill_ring_cut_accumulation(cx: &mut TestAppC
 
     cx.set_state("ˇa\nb\nc");
 
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
     cx.update_editor(|editor, window, cx| editor.kill_ring_yank(&KillRingYank, window, cx));
     cx.update_editor(|editor, window, cx| editor.move_to_beginning(&MoveToBeginning, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
     cx.update_editor(|editor, window, cx| editor.kill_ring_yank(&KillRingYank, window, cx));
+
+    cx.update_editor(|editor, _, cx| {
+        assert_eq!(editor.text(cx), "a\nb\nc");
+    });
+}
+
+#[gpui::test]
+async fn test_kill_ring_yank_breaks_kill_ring_cut_accumulation_with_paste(cx: &mut TestAppContext) {
+    init_test(cx, |_| {});
+
+    let mut cx = EditorTestContext::new(cx).await;
+
+    cx.set_state("ˇa\nb\nc");
+
+    let action = KillRingCut {
+        write_to_clipboard: true,
+    };
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&action, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&action, window, cx));
+    cx.update_editor(|editor, window, cx| editor.paste(&Paste, window, cx));
+    cx.update_editor(|editor, window, cx| editor.move_to_beginning(&MoveToBeginning, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&action, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&action, window, cx));
+    cx.update_editor(|editor, window, cx| editor.paste(&Paste, window, cx));
 
     cx.update_editor(|editor, _, cx| {
         assert_eq!(editor.text(cx), "a\nb\nc");
@@ -11359,8 +11405,8 @@ async fn test_kill_ring_yank_pastes_accumulated_kill_at_each_cursor(cx: &mut Tes
 
     cx.set_state("ˇone\ntwo");
 
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
-    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&KillRingCut, window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
+    cx.update_editor(|editor, window, cx| editor.kill_ring_cut(&Default::default(), window, cx));
 
     cx.set_state("aˇ bˇ");
     cx.update_editor(|editor, window, cx| editor.kill_ring_yank(&KillRingYank, window, cx));
